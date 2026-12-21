@@ -18,7 +18,7 @@ public sealed class DNSimpleClientUtil : IDNSimpleClientUtil
 
     private static readonly Uri _prodBaseUrl = new("https://api.dnsimple.com/v2/", UriKind.Absolute);
     private static readonly Uri _testBaseUrl = new("https://api.sandbox.dnsimple.com/v2/", UriKind.Absolute);
-    private readonly string _clientId = $"{nameof(DNSimpleClientUtil)}:{Guid.NewGuid():N}";
+    private readonly string _clientId = Guid.NewGuid().ToString("N");
 
     public DNSimpleClientUtil(IHttpClientCache httpClientCache, IConfiguration configuration)
     {
@@ -28,19 +28,19 @@ public sealed class DNSimpleClientUtil : IDNSimpleClientUtil
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(_clientId, (configuration: _configuration, testBaseUrl: _testBaseUrl, prodBaseUrl: _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_clientId, _configuration, static configuration =>
         {
-            var test = bool.Parse(state.configuration.GetStringStrict("DNSimple:Test"));
-            Uri baseUrl = test ? state.testBaseUrl : state.prodBaseUrl;
+            var test = bool.Parse(configuration.GetStringStrict("DNSimple:Test"));
+            Uri baseUrl = test ? _testBaseUrl : _prodBaseUrl;
 
-            var token = state.configuration.GetStringStrict("DNSimple:Token");
+            var token = configuration.GetStringStrict("DNSimple:Token");
 
             return new HttpClientOptions
             {
                 BaseAddress = baseUrl,
                 DefaultRequestHeaders = new System.Collections.Generic.Dictionary<string, string>
                 {
-                    {"Authorization", $"Bearer {token}"}
+                    {"Authorization", "Bearer " + token}
                 }
             };
         }, cancellationToken);
