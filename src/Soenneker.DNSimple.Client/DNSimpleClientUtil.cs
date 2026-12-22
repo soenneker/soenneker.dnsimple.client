@@ -18,7 +18,7 @@ public sealed class DNSimpleClientUtil : IDNSimpleClientUtil
 
     private static readonly Uri _prodBaseUrl = new("https://api.dnsimple.com/v2/", UriKind.Absolute);
     private static readonly Uri _testBaseUrl = new("https://api.sandbox.dnsimple.com/v2/", UriKind.Absolute);
-    private string? _clientId;
+    private readonly string _clientId = Guid.NewGuid().ToString("N");
 
     public DNSimpleClientUtil(IHttpClientCache httpClientCache, IConfiguration configuration)
     {
@@ -28,7 +28,7 @@ public sealed class DNSimpleClientUtil : IDNSimpleClientUtil
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(Volatile.Read(ref _clientId) ?? InitializeCacheKey(), _configuration, static configuration =>
+        return _httpClientCache.Get(_clientId, _configuration, static configuration =>
         {
             var test = bool.Parse(configuration.GetStringStrict("DNSimple:Test"));
             Uri baseUrl = test ? _testBaseUrl : _prodBaseUrl;
@@ -46,22 +46,13 @@ public sealed class DNSimpleClientUtil : IDNSimpleClientUtil
         }, cancellationToken);
     }
 
-    private string InitializeCacheKey()
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        Guid.NewGuid().TryWriteBytes(bytes);
-        string key = System.Buffers.Text.Base64Url.EncodeToString(bytes);
-        return Interlocked.CompareExchange(ref _clientId, key, null) ?? key;
-    }
-
     public void Dispose()
     {
-        if (Volatile.Read(ref _clientId) is { } key)
-            _httpClientCache.RemoveSync(key);
+        _httpClientCache.RemoveSync(_clientId);
     }
 
     public ValueTask DisposeAsync()
     {
-        return Volatile.Read(ref _clientId) is { } key ? _httpClientCache.Remove(key) : default;
+        return _httpClientCache.Remove(_clientId);
     }
 }
